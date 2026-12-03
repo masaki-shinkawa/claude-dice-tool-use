@@ -12,9 +12,11 @@ pnpm 10 からの自動切り替えに失敗する場合は、pnpm 12 を直接�
 pnpm install
 ```
 
-`.env.example` を `.env` にコピーし、`ANTHROPIC_API_KEY` に API キー、`ANTHROPIC_MODEL` に利用できる Claude API のモデル ID を設定します。PowerShell では `Copy-Item .env.example .env`、bash では `cp .env.example .env` でコピーできます。[API キーの取得と Quickstart](https://platform.claude.com/docs/en/get-started)、[モデル一覧](https://platform.claude.com/docs/en/models/overview)
+`ant auth login` で Claude Console にログインすると、公式 SDK が認証情報を読み取ります。すでにログイン済みなら、そのまま実行例に進めます。[Anthropic の認証ガイド](https://platform.claude.com/docs/en/manage-claude/authentication#sign-in-with-the-cli)
 
-`pnpm start` を実行すると `.env` が読み込まれます。シェルで同じ環境変数を設定している場合は、その値が優先されます。
+API キーで認証する場合は `.env.example` を `.env` にコピーし、`ANTHROPIC_API_KEY` を設定します。SDK は設定された API キーを優先します。[API キーの取得手順](https://platform.claude.com/docs/en/get-api-key)
+
+既定モデルは Claude Haiku 5.5（`claude-haiku-5-5`）です。別のモデルを使う場合は、シェルまたは `.env` で `ANTHROPIC_MODEL` を指定します。シェルと `.env` に同じ変数がある場合は、シェルの値が優先されます。[Claude API の料金表](https://platform.claude.com/docs/en/about-claude/pricing)
 
 ## 実行例
 
@@ -28,7 +30,7 @@ pnpm start "3d6を振って" --trace
 
 ## コードを読む順番
 
-1. [`src/index.ts`](src/index.ts) の `main()` で CLI 引数と環境変数を読み、公式 SDK のクライアントと依頼文を `runAgent()` に渡します。
+1. [`src/index.ts`](src/index.ts) の `main()` で CLI 引数とモデルの設定を読みます。認証情報の検出を公式 SDK に任せ、クライアントと依頼文を `runAgent()` に渡します。
 2. [`src/agent.ts`](src/agent.ts) の `runAgent()` で最初の `messages.create()` を読みます。依頼文を `user` メッセージに入れ、`tools` で `roll_dice` の定義を渡します。
 3. [`src/roll-dice.ts`](src/roll-dice.ts) の `rollDiceTool` と `rollDice()` を読みます。Claude に渡す JSON Schema と CLI 側の入力チェックを見比べられます。`3d6` なら `count: 3` と `sides: 6` を受け取り、`randomInt()` で出目を生成します。
 4. [`src/agent.ts`](src/agent.ts) に戻り、`stop_reason` の分岐を読みます。`tool_use` なら応答全体を `assistant` として履歴に追加し、すべての呼び出しを処理します。呼び出しの `id` を結果の `tool_use_id` に入れ、結果を1つの `user` メッセージにまとめて次の `messages.create()` で返します。未知のツールや不正な引数の結果には `is_error: true` を付けます。

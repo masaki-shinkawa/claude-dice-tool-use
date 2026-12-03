@@ -17,20 +17,18 @@ async function main(): Promise<void> {
 
   // .env があれば Node.js の標準機能で読む。既存の環境変数が優先される。
   if (existsSync(".env")) loadEnvFile();
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  const model = process.env.ANTHROPIC_MODEL?.trim();
-  if (!apiKey || !model) {
-    const missing = [];
-    if (!apiKey) missing.push("ANTHROPIC_API_KEY");
-    if (!model) missing.push("ANTHROPIC_MODEL");
-    console.error(`設定が必要な環境変数 ${missing.join(", ")}`);
-    process.exitCode = 1;
-    return;
-  }
+  // モデルの指定がなければ、料金の低い Claude Haiku 5.5 を使う。
+  const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-haiku-5-5";
 
-  // SDK のログを切り、CLI に出す文字列にキーがあれば伏せる。
-  const client = new Anthropic({ apiKey, logLevel: "off" });
-  const redact = (text: string) => text.replaceAll(apiKey, "[REDACTED]");
+  // SDK が環境変数や ant auth login の認証情報を探す。ログは無効にする。
+  const client = new Anthropic({ logLevel: "off" });
+  const redact = (text: string) => {
+    // 環境変数のキーやトークンが表示内容に含まれていれば伏せる。
+    for (const credential of [client.apiKey, client.authToken]) {
+      if (credential) text = text.replaceAll(credential, "[REDACTED]");
+    }
+    return text;
+  };
 
   try {
     const answer = await runAgent(
@@ -41,9 +39,12 @@ async function main(): Promise<void> {
     );
     console.log(redact(answer));
   } catch (error) {
-    // API のエラー本文にはリクエストの情報が含まれ得るので、HTTP ステータスだけを表示する。
+    // API のエラー本文は伏せ、認証の案内か HTTP ステータスを表示する。
     let message = error instanceof Error ? error.message : "処理に失敗しました。";
-    if (error instanceof Anthropic.APIError) {
+    if (error instanceof Anthropic.AuthenticationError
+      || (error instanceof Error && error.message.startsWith("Could not resolve authentication method."))) {
+      message = "Claude API の認証に失敗しました。ant auth login または ANTHROPIC_API_KEY の設定を確認してください。";
+    } else if (error instanceof Anthropic.APIError) {
       const status = error.status ? `HTTP ${error.status}` : "接続エラー";
       message = `Claude API の呼び出しに失敗しました（${status}）。`;
     }
