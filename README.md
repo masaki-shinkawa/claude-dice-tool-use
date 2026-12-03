@@ -1,0 +1,48 @@
+# claude-dice-tool-use
+
+Claude Messages API の `tool_use` を学ぶための CLI です。Claude が `roll_dice` を指定し、CLI がダイスを振ります。出目を `tool_result` として返すと、Claude が日本語で回答します。
+
+## セットアップ
+
+Node.js 22（22.17.0 以上）と pnpm 10 を使います。TypeScript の実行と `.env` の読み込みには Node.js の標準機能を使います。
+
+```sh
+pnpm install
+```
+
+`.env.example` を `.env` にコピーし、`ANTHROPIC_API_KEY` に API キー、`ANTHROPIC_MODEL` に利用できる Claude API のモデル ID を設定します。PowerShell では `Copy-Item .env.example .env`、bash では `cp .env.example .env` でコピーできます。[API キーの取得と Quickstart](https://platform.claude.com/docs/en/get-started)、[モデル一覧](https://platform.claude.com/docs/en/models/overview)
+
+`pnpm start` を実行すると `.env` が読み込まれます。シェルで同じ環境変数を設定している場合は、その値が優先されます。
+
+## 実行例
+
+```sh
+pnpm start "1d100を振って"
+pnpm start "3d6を振って"
+pnpm start "3d6を振って" --trace
+```
+
+`1d100` は100面ダイス1個、`3d6` は6面ダイス3個です。たとえば `3d6` の回答は「出目は 2、5、4 で、合計は 11 です。」のようになります。`--trace` を付けると、`tool_use` と `tool_result` のブロックが1行ずつ標準エラーに出ます。Claude の最終回答は標準出力に出ます。
+
+## コードを読む順番
+
+1. [`src/index.ts`](src/index.ts) の `main()` で CLI 引数と環境変数を読み、公式 SDK のクライアントと依頼文を `runAgent()` に渡します。
+2. [`src/agent.ts`](src/agent.ts) の `runAgent()` で最初の `messages.create()` を読みます。依頼文を `user` メッセージに入れ、`tools` で `roll_dice` の定義を渡します。
+3. [`src/roll-dice.ts`](src/roll-dice.ts) の `rollDiceTool` と `rollDice()` を読みます。Claude に渡す JSON Schema と CLI 側の入力チェックを見比べられます。`3d6` なら `count: 3` と `sides: 6` を受け取り、`randomInt()` で出目を生成します。
+4. [`src/agent.ts`](src/agent.ts) に戻り、`stop_reason` の分岐を読みます。`tool_use` なら応答全体を `assistant` として履歴に追加し、すべての呼び出しを処理します。呼び出しの `id` を結果の `tool_use_id` に入れ、結果を1つの `user` メッセージにまとめて次の `messages.create()` で返します。未知のツールや不正な引数の結果には `is_error: true` を付けます。
+5. 同じループで追加の呼び出しを処理します。ツールを実行する応答は最大5ラウンドです。5ラウンド目の結果を返した後は最終回答を受け取れます。`end_turn` になれば最終テキストを取り出し、CLI が表示します。
+
+公式ドキュメントも次の順番で読むと、実装と照らし合わせられます。
+
+1. Claude の応答を受け取り、ツールの結果を返す基本手順。[Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
+2. 1つの応答に複数の呼び出しがあるときの結果のまとめ方。[Parallel tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use)
+3. `messages.create()` の引数と応答の TypeScript の型。[Messages API リファレンス](https://platform.claude.com/docs/en/api/typescript/messages/create)
+
+## API キーなしで検証
+
+```sh
+pnpm test
+pnpm typecheck
+```
+
+[`test/roll-dice.test.ts`](test/roll-dice.test.ts) で、出目の件数・範囲・合計、不正な入力の拒否を確認します。型チェックには `tsc --noEmit` を使います。
