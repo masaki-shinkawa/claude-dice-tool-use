@@ -35,7 +35,7 @@ async function main(): Promise<void> {
       client,
       model,
       prompt,
-      trace ? (json) => console.error(redact(json)) : undefined,
+      trace ? (event) => console.error(redact(JSON.stringify(event))) : undefined,
     );
     console.log(redact(answer));
   } catch (error) {

@@ -7,20 +7,25 @@ export async function runAgent(
   client: Anthropic,
   model: string,
   prompt: string,
-  trace?: (json: string) => void,
+  trace?: (event: object) => void,
 ): Promise<string> {
   // 初回の履歴には、CLI で受け取った依頼文だけを入れる。
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
 
   for (let round = 0; ; round += 1) {
     // 2回目以降も、ツール定義とそれまでの履歴を丸ごと送る。
-    const response = await client.messages.create({
+    const request: Anthropic.MessageCreateParamsNonStreaming = {
       model,
       max_tokens: 1024,
       system: "日本語で簡潔に回答してください。ダイスを振る依頼には roll_dice を呼び出し、返された出目と合計を伝えてください。",
       tools: [rollDiceTool],
       messages,
-    });
+    };
+
+    // API の本文を送信の前後に記録し、同じ番号で対応づける。
+    trace?.({ type: "api_request", round: round + 1, body: request });
+    const response = await client.messages.create(request);
+    trace?.({ type: "api_response", round: round + 1, body: response });
 
     if (response.stop_reason === "end_turn") {
       // 通常終了時は最後の応答からテキストブロックを取り出す。
@@ -48,7 +53,7 @@ export async function runAgent(
     messages.push({ role: "assistant", content: response.content });
 
     const results = calls.map((call): Anthropic.ToolResultBlockParam => {
-      trace?.(JSON.stringify(call));
+      trace?.(call);
 
       // 呼び出しごとに結果を作る。ある呼び出しが失敗しても残りは実行する。
       const result: Anthropic.ToolResultBlockParam = {
@@ -63,7 +68,7 @@ export async function runAgent(
         result.content = error instanceof Error ? error.message : "ツールの実行に失敗しました。";
       }
 
-      trace?.(JSON.stringify(result));
+      trace?.(result);
       return result;
     });
 
