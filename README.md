@@ -4,7 +4,9 @@ Claude Messages API の `tool_use` を学ぶための CLI です。Claude が `r
 
 ## セットアップ
 
-Node.js 22（22.17.0 以上）と pnpm 10 を使います。TypeScript の実行と `.env` の読み込みには Node.js の標準機能を使います。
+pnpm 12.25.1 を使います。`pnpm install` がプロジェクト用の Node.js 26.14.0 LTS を取得します。TypeScript の実行と `.env` の読み込みには Node.js の標準機能を使います。[pnpm のインストール手順](https://pnpm.io/installation)、[Node.js 26.14.0 のリリースノート](https://nodejs.org/en/blog/release/v26.14.0)
+
+pnpm 10 からの自動切り替えに失敗する場合は、pnpm 12 を直接インストールしてから実行してください。
 
 ```sh
 pnpm install
